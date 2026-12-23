@@ -109,7 +109,8 @@ ssh -i "$HOME\.ssh\kvm4-hostinger" root@76.13.211.100 "nano /opt/nexusjournal/se
 | `SMTP_USER` | `noreply@tradmedint.com` |
 | `SMTP_PASS` | *(empty — local relay needs no auth)* |
 | `SMTP_FROM` | `"TradMed International <noreply@tradmedint.com>"` |
-| `GEMINI_API_KEY` | Google Gemini AI key |
+| `ANTHROPIC_API_KEY` | Anthropic API key (Claude; billed per token, spending limit in the Claude Console) |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` (the only accepted value; anything else falls back to it) |
 
 After editing `.env`:
 ```powershell

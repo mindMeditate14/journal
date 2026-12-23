@@ -1,5 +1,5 @@
 ﻿import express from 'express';
-import { GoogleGenAI } from '@google/genai';
+import { generateText, extractJson } from '../services/anthropicClient.js';
 import { authMiddleware, researcherMiddleware } from '../middleware/auth.js';
 import logger from '../utils/logger.js';
 
@@ -46,30 +46,24 @@ router.post('/recommend', authMiddleware, researcherMiddleware, async (req, res,
       return res.status(400).json({ error: 'Please describe your research study (at least 10 characters).' });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY;
-    if (!apiKey) {
+    if (!String(process.env.ANTHROPIC_API_KEY || '').trim()) {
       return res.status(503).json({ error: 'AI service not configured. Please contact the administrator.' });
     }
 
-    const ai = new GoogleGenAI({ apiKey });
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: question.trim().substring(0, 1200),
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-      },
-    });
-
-    const raw = (response.text ?? '').trim();
-    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-
-    let parsed;
+    let raw;
     try {
-      parsed = JSON.parse(cleaned);
-    } catch {
+      raw = await generateText({
+        system: SYSTEM_PROMPT,
+        prompt: question.trim().substring(0, 1200),
+        maxTokens: 4000,
+      });
+    } catch (aiError) {
+      logger.warn('Research AI request failed', { message: aiError.message });
+      return res.status(aiError.status || 502).json({ error: aiError.message });
+    }
+
+    const parsed = extractJson(raw);
+    if (!parsed || typeof parsed !== 'object') {
       logger.warn('Research AI: could not parse JSON', { raw: raw.substring(0, 300) });
       return res.status(500).json({ error: 'AI returned an unreadable response. Please try again.' });
     }

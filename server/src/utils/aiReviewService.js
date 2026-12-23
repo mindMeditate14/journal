@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { generateJson } from '../services/anthropicClient.js';
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -60,11 +60,6 @@ Return ONLY valid JSON matching this exact schema (no markdown, no explanation o
  * Returns the parsed report object, or throws on failure.
  */
 export async function runAiReview(manuscript) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY;
-  if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
-
-  const ai = new GoogleGenAI({ apiKey });
-
   const authorNames = (manuscript.authors || []).map(a => a.name).join(', ');
   const keywords = (manuscript.keywords || []).join(', ');
 
@@ -87,21 +82,8 @@ ${manuscript.abstract || '(No abstract provided)'}
 ${bodyText ? `${sourceLabel}:\n${bodyText}` : '(No full text available)'}
 `.trim();
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: userContent,
-    config: {
-      systemInstruction: SYSTEM_PROMPT,
-      temperature: 0.3,
-      responseMimeType: 'application/json',
-    },
-  });
-
-  const raw = response.text?.trim() || '';
-
-  // Strip markdown code fences if present
-  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  const report = JSON.parse(cleaned);
+  // Runs only when an editor asks (POST /api/manuscripts/:id/ai-review).
+  const report = await generateJson({ system: SYSTEM_PROMPT, prompt: userContent, maxTokens: 12000 });
 
   // Validate required fields
   if (typeof report.overallScore !== 'number' || !report.recommendation) {
@@ -113,7 +95,7 @@ ${bodyText ? `${sourceLabel}:\n${bodyText}` : '(No full text available)'}
 
 /**
  * Run AI review and persist result on the manuscript document.
- * Call this fire-and-forget (non-blocking) after submission.
+ * Called only when an editor requests a review (triggerAiReview); never in the background.
  */
 export async function runAndSaveAiReview(manuscript) {
   try {

@@ -1,153 +1,9 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { generateJson as generateClaudeJson } from './anthropicClient.js';
 
-/**
- * Retry wrapper with exponential backoff for transient API failures
- */
-const withRetry = async (fn, retries = 2, baseDelayMs = 800) => {
-  let lastError;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      if (attempt < retries) {
-        await new Promise((resolve) => setTimeout(resolve, baseDelayMs * Math.pow(2, attempt)));
-      }
-    }
-  }
-  throw lastError;
-};
-
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-const DEFAULT_MINIMAX_MODEL = 'MiniMax-M1';
-
-const getProvider = () => String(process.env.AI_PROVIDER || 'gemini').trim().toLowerCase();
-
-const getGeminiModel = () => {
-  const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your-gemini-api-key') {
-    const error = new Error('GOOGLE_GEMINI_API_KEY is not configured');
-    error.status = 503;
-    throw error;
-  }
-
-  const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL });
-};
-
-const getMinimaxConfig = () => {
-  const apiKey = process.env.MINIMAX_API_KEY;
-  const baseUrl = String(process.env.MINIMAX_BASE_URL || '').trim();
-  const model = String(process.env.MINIMAX_MODEL || DEFAULT_MINIMAX_MODEL).trim();
-
-  if (!apiKey || apiKey === 'your-minimax-api-key') {
-    const error = new Error('MINIMAX_API_KEY is not configured');
-    error.status = 503;
-    throw error;
-  }
-
-  if (!baseUrl) {
-    const error = new Error('MINIMAX_BASE_URL is not configured');
-    error.status = 503;
-    throw error;
-  }
-
-  return {
-    apiKey,
-    baseUrl: baseUrl.replace(/\/+$/, ''),
-    model,
-  };
-};
-
-const extractJson = (text = '') => {
-  const fencedMatch = text.match(/```json\s*([\s\S]*?)\s*```/i);
-  if (fencedMatch?.[1]) {
-    try { return JSON.parse(fencedMatch[1].trim()); } catch { /* continue */ }
-  }
-
-  const firstBrace = text.indexOf('{');
-  const lastBrace = text.lastIndexOf('}');
-  if (firstBrace >= 0 && lastBrace > firstBrace) {
-    try { return JSON.parse(text.slice(firstBrace, lastBrace + 1)); } catch { /* continue */ }
-  }
-
-  const firstBracket = text.indexOf('[');
-  const lastBracket = text.lastIndexOf(']');
-  if (firstBracket >= 0 && lastBracket > firstBracket) {
-    try { return JSON.parse(text.slice(firstBracket, lastBracket + 1)); } catch { /* continue */ }
-  }
-
-  return null;
-};
-
-const generateGeminiJson = async (prompt) => {
-  const model = getGeminiModel();
-  const result = await model.generateContent(prompt);
-  const text = result?.response?.text?.() || '';
-  if (!text || text.trim().length === 0) {
-    throw new Error('Gemini returned empty response');
-  }
-  return text;
-};
-
-const generateMinimaxJson = async (prompt) => {
-  const { apiKey, baseUrl, model } = getMinimaxConfig();
-
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'system',
-          content: 'Return valid JSON only. No markdown fences, no extra commentary. JSON must include "content" and "title" fields.',
-        },
-        {
-          role: 'user',
-          content: prompt,
-        },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const details = await response.text();
-    const error = new Error(`Minimax request failed: ${response.status} ${details}`);
-    error.status = response.status;
-    throw error;
-  }
-
-  const payload = await response.json();
-  const text = payload?.choices?.[0]?.message?.content || '';
-  if (!text || text.trim().length === 0) {
-    throw new Error('Minimax returned empty response');
-  }
-  return text;
-};
-
-const generateJson = async (prompt) => {
-  const provider = getProvider();
-
-  let text;
-  if (provider === 'minimax') {
-    text = await withRetry(() => generateMinimaxJson(prompt));
-  } else {
-    text = await withRetry(() => generateGeminiJson(prompt));
-  }
-
-  const parsed = extractJson(text);
-  if (!parsed || typeof parsed !== 'object') {
-    console.warn('[manuscriptAiService] Could not parse JSON. Raw length:', text?.length);
-    throw new Error('AI response was not valid JSON');
-  }
-  return parsed;
-};
+// Manuscript writing tools. Each function runs only when a signed-in user asks for it
+// (see routes/manuscripts.js). Long JSON outputs get generous max_tokens because
+// Claude Haiku 5.5 thinking counts toward the limit.
+const generateJson = (prompt, maxTokens = 8000) => generateClaudeJson({ prompt, maxTokens });
 
 export const generateOutline = async ({ title, abstract, discipline, methodology, sourcePath }) => {
   const prompt = `
@@ -173,7 +29,7 @@ Return strict JSON with this shape:
 }
 `;
 
-  return generateJson(prompt);
+  return generateJson(prompt, 6000);
 };
 
 // ── Fallback content generators ─────────────────────────────────────────────
@@ -298,7 +154,7 @@ Return strict JSON:
 `;
 
   try {
-    const result = await generateJson(prompt);
+    const result = await generateJson(prompt, 8000);
 
     if (!result.content || typeof result.content !== 'string' || result.content.trim().length < 50) {
       console.warn(`[manuscriptAiService] Insufficient content for ${sectionType}. Using fallback.`);
@@ -360,7 +216,7 @@ Return strict JSON:
 }
 `;
 
-  return generateJson(prompt);
+  return generateJson(prompt, 16000);
 };
 
 export const generateClinicalDraft = async ({
@@ -395,7 +251,7 @@ Return strict JSON:
 }
 `;
 
-  return generateJson(prompt);
+  return generateJson(prompt, 16000);
 };
 
 // ── NEW: End-to-end automated manuscript generation ─────────────────────────

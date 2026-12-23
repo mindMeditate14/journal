@@ -13,7 +13,7 @@ NexusJournal (deployed as the **TradMed International** journal platform) is a f
 | **Client** | React 19 + TypeScript (strict) + Vite 6 + Tailwind CSS |
 | **Server** | Node.js 20.20.0, Express 5, ES Modules (`"type": "module"`) |
 | **Database** | MongoDB (`journal_db`) via Mongoose |
-| **AI** | Google Gemini (`@google/genai`) |
+| **AI** | Anthropic Claude Haiku 5.5 (`@anthropic-ai/sdk`), only on user request |
 | **PDF generation** | `pdf-lib` (server-side cover page) · `html2pdf.js` (client-side AI review PDF) |
 | **DOI / Archive** | Zenodo REST API |
 | **Harvesting** | OAI-PMH 2.0 (`/oai`) — Dublin Core, used by MySitasi / DOAJ |

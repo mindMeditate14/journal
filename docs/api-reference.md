@@ -45,7 +45,7 @@ All routes require auth. Role restrictions noted.
 | PATCH | `/manuscripts/:id/decision` | editor/admin | Make editorial decision |
 | POST | `/manuscripts/:id/send-feedback` | editor/admin | Email feedback to author |
 | POST | `/manuscripts/:id/publish` | editor/admin | Publish to Zenodo + create Paper record. **120 s timeout on client.** |
-| POST | `/manuscripts/:id/ai-review` | editor/admin | Trigger AI pre-review (Gemini). Stores result in `aiReviewReport`. |
+| POST | `/manuscripts/:id/ai-review` | editor/admin | Trigger AI pre-review (Claude Haiku 5.5). Stores result in `aiReviewReport`. |
 | POST | `/manuscripts/drafts` | Any | Create blank draft |
 | POST | `/manuscripts/drafts/from-pdf` | Any | Create draft by extracting from uploaded PDF |
 | POST | `/manuscripts/submit-existing` | Any | Submit existing paper (upload document) |

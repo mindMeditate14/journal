@@ -19,7 +19,7 @@ App version: **v1.x** (May 2026). Academic journal publishing platform — TradM
 | Built client | `/opt/nexusjournal/public/` (Vite dist) |
 | Auth | JWT stored in `localStorage`, verified by `server/src/middleware/auth.js` |
 | DB | `mongodb://finscan_admin:OxUWuxuxgBComlfxUlxX@localhost:27017/journal_db?authSource=admin` |
-| AI | `@google/genai` (Gemini) for manuscript AI review, AI writing tools |
+| AI | `@anthropic-ai/sdk` (Claude Haiku 5.5, `server/src/services/anthropicClient.js`) for manuscript AI review, AI writing tools, research test recommender. Runs only on user request. Env: `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL=claude-haiku-5-5` |
 | DOI | Zenodo REST API (`ZENODO_API_KEY` in `.env`). Sandbox: `ZENODO_SANDBOX=true` |
 | PDF | `pdf-lib` (server-side cover page) · `html2pdf.js` (client-side AI review PDF) |
 | Base URL | `process.env.BASE_URL` — **always use this, never hardcode the domain** · current value: `https://tradmedint.com` |

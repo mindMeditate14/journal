@@ -207,11 +207,11 @@ NexusJournal (port 5005)
 CaseStudy → Manuscript → Journal
 ```
 
-### Google Gemini API (Phase 3)
-- RAG-based literature review
-- Auto-generate journal outlines
-- Manuscript suggestions
-- Citation analysis
+### AI (Anthropic Claude Haiku 5.5)
+- Manuscript outlines, section drafts and full drafts (on request)
+- Editor-requested AI pre-review report
+- Statistical test recommender
+- AI runs only when a user asks; billed per token on the owner's Anthropic account (spending limit set in the Claude Console)
 
 ---
 
@@ -280,9 +280,8 @@ scp -r client/dist/* root@76.13.211.100:/opt/nexusjournal/public/
 | | MongoDB | 5.0+ |
 | | Mongoose | 8.0 |
 | **Auth** | JWT | HS256 |
-| **AI** | Google Gemini | Latest |
-| **Search** | Elasticsearch | 7.17 (Phase 2) |
-| **Cache** | Redis | 4.6 (Phase 2) |
+| **AI** | Anthropic Claude (`@anthropic-ai/sdk`) | Haiku 5.5 |
+| **Search** | MongoDB $text index | — |
 | **Deploy** | PM2 | Latest |
 
 ---
@@ -306,7 +305,6 @@ scp -r client/dist/* root@76.13.211.100:/opt/nexusjournal/public/
 - [ ] AYUSH Entry integration
 - [ ] Manuscript editor (Monaco/Tiptap)
 - [ ] Knowledge graph visualization
-- [ ] Elasticsearch integration
 - [ ] Peer review workflow
 - [ ] PDF upload & extraction
 - [ ] WebSocket collaboration
