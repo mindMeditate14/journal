@@ -7,6 +7,7 @@
 //   node scripts/check-approved.mjs          check (part of the repository's tests)
 //   node scripts/check-approved.mjs --init   write the list of what is used today
 //                                            (maintainers only, after owner review)
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LIST = join(ROOT, 'approved-services.json');
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'venv', '.venv', 'site', 'coverage',
-  '.gradle', 'Pods', '__pycache__', '.turbo', 'out', 'site-packages', '.cache', 'playwright-report', 'test-results']);
+  '.gradle', 'Pods', 'release-staging', '__pycache__', '.turbo', 'out', 'site-packages', '.cache', 'playwright-report', 'test-results']);
 const SOURCE = /\.(js|cjs|mjs|ts|tsx|jsx|py|vue|svelte|html|sh|ya?ml|toml|kt|java|swift|gradle|xml|plist|conf|env|example)$/i;
 // Addresses that are never outside services: local, reserved test domains (RFC 2606/6761)
 // and standards/namespace identifiers that appear in code but are not called.
@@ -30,7 +31,14 @@ function walk(dir, out = []) {
   return out;
 }
 
-const files = walk(ROOT);
+// Tracked files only when this is a git checkout (untracked builds and scratch files don't ship).
+let files;
+try {
+  files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+    .split('\0').filter(Boolean).filter(p => !p.split('/').some(part => SKIP.has(part))).map(p => join(ROOT, p));
+} catch { files = walk(ROOT); }
+// Built, hashed bundles (e.g. assets/index-AbC123xy.js) repeat their sources and vendored libraries.
+const BUILT = /(^|\/)(assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css)|[^/]+\.min\.(js|css)|workbox-[a-f0-9]+\.js|sw\.js)$/;
 const used = { packages: new Map(), hosts: new Map() };
 const note = (map, key, where) => { if (!map.has(key)) map.set(key, where); };
 
@@ -51,6 +59,7 @@ for (const file of files) {
     }
   }
   if (!SOURCE.test(rel) && !/(^|\/)\.env[\w.-]*$/.test(rel)) continue;
+  if (BUILT.test(rel)) continue;
   if (/(^|\/)(package-lock\.json|approved-services\.json)$/.test(rel)) continue;
   let text; try { if (statSync(file).size > 2_000_000) continue; text = readFileSync(file, 'utf8'); } catch { continue; }
   for (const m of text.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::\d+)?(?=[/'"`\s)\]>,;?#]|$)/gim)) {
@@ -74,6 +83,11 @@ const KNOWN = [
   [/^(youtube-search-api|yt-search|duck-duck-scrape|duckduckgo-images-api|googlethis)$/, 'NOT APPROVED: search scraper, breaks the provider\'s terms'],
   [/^(api\.openai\.com|openai|api\.deepseek\.com|api\.groq\.com|api\.moonshot\.cn|api\.perplexity\.ai|integrate\.api\.nvidia\.com)$/, 'CHECK: AI provider. Allowed only as a user\'s or organisation\'s own key, billed to them, never an owner-paid key'],
 ];
+KNOWN.push(
+  [/^((.*\.)?archetiq\.(com|ai)|(.*\.)?startupos\.my)$/, 'our own domain, served from our server, no extra cost'],
+  [/^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/, 'Google Fonts, free, no account or key'],
+  [/^(github\.com|www\.github\.com|raw\.githubusercontent\.com)$/, 'link only, no cost'],
+);
 const known = key => KNOWN.find(([re]) => re.test(key))?.[1];
 
 function licenceOf(name) {

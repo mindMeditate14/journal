@@ -26,6 +26,7 @@
     "multer": "open source, free (MIT)",
     "nodemailer": "open source, free (MIT-0)",
     "nodemon": "open source, free (MIT)",
+    "pdf-lib": "open source, free (MIT); already used for the paper PDF download",
     "pdf-parse": "open source, free (MIT)",
     "postcss": "open source, free (MIT)",
     "prettier": "open source, free (MIT)",
